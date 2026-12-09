@@ -3,7 +3,11 @@
 // Idea: buy a dip inside a confirmed uptrend, exit fast when the trend breaks
 // or the price falls 3% from the peak since entry, and halt new buys for 24
 // steps whenever the account's own equity drops 1.5% below its peak (circuit
-// breaker; existing positions keep being managed). Everything is causal: every
+// breaker; existing positions keep being managed). Only ETH and SOL are
+// traded: RAY is excluded (highest 15-min volatility of the three assets,
+// 0.456%/step vs 0.307% ETH and 0.366% SOL, and it produced 9 of the 11
+// trades of the 3-asset version — fee churn with no walk-forward benefit),
+// so every RAY line is answered with a hold. Everything is causal: every
 // decision uses only candles already seen. No randomness, no step numbers from
 // any practice window, no dataset read at run time, no network.
 //
@@ -22,7 +26,7 @@
 //   - So the bot tracks, per asset, the order decided on its previous line and
 //     resolves it against the new line's timestamp before deciding.
 //
-// Decisions (per asset, independently):
+// Decisions (per traded asset — ETH and SOL only, independently):
 //   - EMA fast 12 and EMA slow 24 over close prices, integer arithmetic:
 //     EMA starts at the first close; alpha = 2/(n+1), so
 //     EMA12 = (2*close + 11*EMA12) / 13, EMA24 = (2*close + 23*EMA24) / 25.
@@ -149,6 +153,11 @@ function decide(line: string): object {
   const tNum = t as number;
   const openBn = BigInt(open as string);
   const closeBn = BigInt(close as string);
+
+  // RAY is not traded: its lines are always answered with a hold, and no
+  // state or ledger entry is created for it (it never holds a position and
+  // never has a pending order, so there is nothing to resolve).
+  if (asset !== 'ETH' && asset !== 'SOL') return HOLD;
 
   let st = states.get(asset);
   if (st === undefined) states.set(asset, (st = newState()));
